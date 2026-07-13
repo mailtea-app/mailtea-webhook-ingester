@@ -139,7 +139,3 @@ signatures, and rejects timestamps more than 5 minutes out (configurable via
 
 [MIT](./LICENSE)
 
----
-
-This repo is a read-only mirror synced from the Mailtea monorepo. Issues are
-welcome here.
