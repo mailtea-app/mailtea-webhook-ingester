@@ -45,7 +45,7 @@ manually first.
 
 ## Configuring the Mailtea webhook
 
-1. In the Mailtea dashboard, go to **Settings → Webhooks** (or `POST /v1/webhooks`)
+1. In Mailtea Studio, go to **Settings → Webhooks** (or `POST /v1/webhooks`)
    and add an endpoint pointing at your deployed ingester's root URL, e.g.
    `https://ingester.yourdomain.com/`.
 2. Copy the signing secret (`whsec_...`) into `MAILTEA_WEBHOOK_SECRET`.

@@ -35,7 +35,7 @@ function getHeader(headers: HeadersLike, name: string): string | undefined {
 }
 
 export interface IngestWebhookInput {
-  /** The endpoint's signing secret (`whsec_...`) from the Mailtea dashboard or API. */
+  /** The endpoint's signing secret (`whsec_...`) from Mailtea Studio or the API. */
   secret: string;
   /** Raw request body, exactly as received — do not re-serialize parsed JSON. */
   payload: string;
