@@ -22,7 +22,14 @@ export const webhookEventTypes = [
   "contact.created",
   "contact.updated",
   "contact.deleted",
-  "contact.unsubscribed"
+  "contact.unsubscribed",
+  "contact.tag_subscribed",
+  "contact.tag_unsubscribed",
+  "automation.run.started",
+  "automation.run.completed",
+  "automation.run.failed",
+  "automation.run.exited",
+  "automation.step.completed"
 ] as const;
 
 export type WebhookEventType = (typeof webhookEventTypes)[number];
@@ -134,6 +141,94 @@ export interface ContactDeletedData {
   email: string;
 }
 
+/**
+ * Shared by `contact.tag_subscribed` / `contact.tag_unsubscribed`.
+ *
+ * Both statuses are EFFECTIVE membership, not the presence of an override row:
+ * an `opt_out` tag counts as subscribed for a contact who never touched it, so
+ * a preference-centre save that re-asserts the default moved nothing and emits
+ * nothing. `previous_status` is therefore always genuinely different from
+ * `status` — these events fire only on real transitions, which is what makes
+ * them safe to drive a downstream sync from. They are emitted in the same
+ * transaction as the tag write.
+ *
+ * `source` names the route that made the change: a one-click List-Unsubscribe
+ * is a legal signal, an automation step is your own workflow, and an API write
+ * is an integration. New routes may add values over time — treat an
+ * unrecognized `source` as informational, never as a reason to drop the event.
+ */
+export interface ContactTagSubscriptionData {
+  contact_id: string;
+  publication_id: string;
+  email: string;
+  tag_id: string;
+  /** Effective membership BEFORE the change. Always differs from `status`. */
+  previous_status: "subscribed" | "unsubscribed";
+  /** Effective membership AFTER the change. */
+  status: "subscribed" | "unsubscribed";
+  source: "preference_center" | "one_click" | "automation" | "api";
+  occurred_at: string;
+}
+
+/**
+ * Shared by every `automation.*` payload.
+ *
+ * `version` is the version number of the graph the run is PINNED to, not the
+ * automation's current live version: an in-flight run keeps executing the graph
+ * it started on, so naming the live version would misattribute every step a
+ * run completes across an edit.
+ */
+export interface AutomationRunBaseData {
+  run_id: string;
+  automation_id: string;
+  publication_id: string;
+  contact_id: string | null;
+  version: number | null;
+  is_test: boolean;
+}
+
+export interface AutomationRunStartedData extends AutomationRunBaseData {
+  started_at: string;
+}
+
+export interface AutomationRunCompletedData extends AutomationRunBaseData {
+  completed_at: string;
+  /** `explicit_exit` when an `exit` step ended the journey, else null. */
+  exit_reason?: string | null;
+  steps_completed: number;
+}
+
+export interface AutomationRunFailedData extends AutomationRunBaseData {
+  failed_at: string;
+  step_key: string | null;
+  error: string;
+}
+
+/**
+ * A run that left early rather than reaching its end — distinct from
+ * `completed` because "they unsubscribed" and "they finished" are the two
+ * outcomes operators most need to tell apart. `exit_reason` is why:
+ * `contact_unsubscribed`, `contact_suppressed`, `contact_deleted`,
+ * `automation_archived`, `automation_stopped`, …
+ */
+export interface AutomationRunExitedData extends AutomationRunBaseData {
+  exited_at: string;
+  exit_reason: string;
+  step_key: string | null;
+}
+
+/**
+ * Emitted for SIDE-EFFECTING steps only (send_email, tag_add, tag_remove,
+ * contact_update, http_request). condition/delay/exit are resolved server-side
+ * and would otherwise make this the highest-volume event in the catalog.
+ */
+export interface AutomationStepCompletedData extends AutomationRunBaseData {
+  step_key: string;
+  step_type: string;
+  status: "succeeded" | "failed" | "skipped";
+  completed_at: string;
+}
+
 export interface WebhookEventDataMap {
   "email.received": EmailReceivedData;
   "email.sent": EmailSentData;
@@ -149,6 +244,13 @@ export interface WebhookEventDataMap {
   "contact.updated": ContactSnapshotData;
   "contact.deleted": ContactDeletedData;
   "contact.unsubscribed": ContactSnapshotData;
+  "contact.tag_subscribed": ContactTagSubscriptionData;
+  "contact.tag_unsubscribed": ContactTagSubscriptionData;
+  "automation.run.started": AutomationRunStartedData;
+  "automation.run.completed": AutomationRunCompletedData;
+  "automation.run.failed": AutomationRunFailedData;
+  "automation.run.exited": AutomationRunExitedData;
+  "automation.step.completed": AutomationStepCompletedData;
 }
 
 /**

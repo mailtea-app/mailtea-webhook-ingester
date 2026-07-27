@@ -2,6 +2,24 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
+## Unreleased
+
+- Added: the five automation lifecycle events — `automation.run.started`,
+  `automation.run.completed`, `automation.run.failed`, `automation.run.exited`
+  and `automation.step.completed` — with typed payloads. `automation.run.exited`
+  is distinct from `completed` on purpose: it carries the `exit_reason` for a
+  contact who left a journey early (unsubscribed, suppressed, archived) rather
+  than reaching its end. `automation.step.completed` fires only for
+  side-effecting steps.
+- Added: the two per-topic subscription events — `contact.tag_subscribed` and
+  `contact.tag_unsubscribed` — with a typed `ContactTagSubscriptionData`
+  payload (`tag_id`, `previous_status`, `status`, `source`, `occurred_at`).
+  They are the granular sibling of `contact.unsubscribed`: a reader leaving one
+  topic is not leaving the publication. Both statuses are EFFECTIVE membership,
+  so a tag with an `opt_out` default already counts as subscribed and
+  re-asserting that default emits nothing — these fire only on real
+  transitions, which is what makes them safe to drive a downstream sync from.
+
 ## 0.1.1 (2026-07-13)
 
 - Self-contained tsconfig so the mirror repo builds standalone.
