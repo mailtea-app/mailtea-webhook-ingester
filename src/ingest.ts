@@ -1,4 +1,5 @@
 import { verifyWebhookSignature } from "./webhook-signing.js";
+import { normalizeWebhookEventType } from "./events.js";
 import type { WebhookEvent, WebhookEventType } from "./events.js";
 
 /** WHATWG `Headers` or a Node-style plain header record (`req.headers`). */
@@ -159,7 +160,13 @@ export function createIngester(options: CreateIngesterOptions): MailteaIngester 
         payload: input.payload,
         headers: input.headers
       });
-      for (const handler of handlers.get(event.type) ?? []) {
+      // A handler registered for `contact.topic_subscribed` must also fire for
+      // a payload that arrived (or was replayed from the store) under the
+      // pre-rename `contact.tag_subscribed` name. Canonicalize on dispatch;
+      // `event.type` itself is left exactly as received, because this is an
+      // event store and the stored row is the record of what was sent.
+      const dispatchType = normalizeWebhookEventType(event.type) as WebhookEventType;
+      for (const handler of handlers.get(dispatchType) ?? []) {
         await handler(event);
       }
       for (const handler of anyHandlers) {

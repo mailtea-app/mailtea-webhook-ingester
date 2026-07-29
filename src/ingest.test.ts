@@ -206,3 +206,49 @@ export function _narrowingCheck(event: WebhookEvent): string {
       return event.id;
   }
 }
+
+test("a pre-rename event name dispatches to the renamed handler", async () => {
+  // This is an event store: `event_type` is plain TEXT with no CHECK, so rows
+  // persisted before the tag → topic rename must still reach a handler.
+  const seen: string[] = [];
+  const ingester = createIngester({ secret: SECRET }).on("contact.topic_subscribed", (event) => {
+    seen.push(event.type);
+  });
+
+  const delivery = signedDelivery({
+    id: "evt_legacy",
+    type: "contact.tag_subscribed",
+    created_at: "2026-07-13T00:00:00.000Z",
+    data: {
+      contact_id: "con_1",
+      publication_id: "pub_1",
+      email: "reader@example.com",
+      topic_id: "tag_1",
+      previous_status: "unsubscribed",
+      status: "subscribed",
+      source: "api",
+      occurred_at: "2026-07-13T00:00:00.000Z"
+    }
+  });
+
+  // createIngester verifies against the real clock, so re-sign with a current
+  // timestamp (same shape as the dispatch tests above).
+  const nowSeconds = Math.floor(Date.now() / 1000);
+  await ingester.ingest({
+    payload: delivery.payload,
+    headers: {
+      "webhook-id": MSG_ID,
+      "webhook-timestamp": String(nowSeconds),
+      "webhook-signature": signWebhook({
+        secret: SECRET,
+        msgId: MSG_ID,
+        timestamp: nowSeconds,
+        payload: delivery.payload
+      })
+    }
+  });
+
+  // `event.type` is left exactly as received — the stored row is the record of
+  // what was sent — but the renamed handler still fires.
+  assert.deepEqual(seen, ["contact.tag_subscribed"]);
+});

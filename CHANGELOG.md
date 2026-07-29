@@ -4,6 +4,13 @@ All notable changes to the Mailtea webhook ingester are documented here.
 
 ## Unreleased
 
+- Changed: `contact.tag_subscribed` / `contact.tag_unsubscribed` are now
+  `contact.topic_subscribed` / `contact.topic_unsubscribed`, and the payload
+  field `tag_id` is now `topic_id`. The old names stay **accepted forever** —
+  this is an event store, `event_type` is plain `TEXT` with no `CHECK`, and it
+  must parse rows it already persisted. `normalizeWebhookEventType` and
+  `legacyWebhookEventTypes` are exported, and a handler registered for the new
+  name also fires for a stored event carrying the old one. No data migration.
 - Added: the five automation lifecycle events — `automation.run.started`,
   `automation.run.completed`, `automation.run.failed`, `automation.run.exited`
   and `automation.step.completed` — with typed payloads. `automation.run.exited`

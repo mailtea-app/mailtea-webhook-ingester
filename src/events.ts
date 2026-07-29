@@ -23,8 +23,8 @@ export const webhookEventTypes = [
   "contact.updated",
   "contact.deleted",
   "contact.unsubscribed",
-  "contact.tag_subscribed",
-  "contact.tag_unsubscribed",
+  "contact.topic_subscribed",
+  "contact.topic_unsubscribed",
   "automation.run.started",
   "automation.run.completed",
   "automation.run.failed",
@@ -33,6 +33,26 @@ export const webhookEventTypes = [
 ] as const;
 
 export type WebhookEventType = (typeof webhookEventTypes)[number];
+
+/**
+ * Pre-rename event names, kept accepted forever.
+ *
+ * This is an event STORE: `event_type` is plain TEXT with no CHECK constraint,
+ * and rows persisted before the tag → topic rename must still parse and
+ * dispatch. Nothing rewrites them. `webhookEventTypes` above stays canonical —
+ * these are accepted on read, never emitted.
+ */
+export const legacyWebhookEventTypes = {
+  "contact.tag_subscribed": "contact.topic_subscribed",
+  "contact.tag_unsubscribed": "contact.topic_unsubscribed"
+} as const satisfies Record<string, WebhookEventType>;
+
+export type LegacyWebhookEventType = keyof typeof legacyWebhookEventTypes;
+
+/** Canonical name for a stored event type, or the input when already canonical. */
+export function normalizeWebhookEventType(type: string): string {
+  return (legacyWebhookEventTypes as Record<string, string>)[type] ?? type;
+}
 
 export interface WebhookAttachment {
   id: string;
@@ -142,26 +162,26 @@ export interface ContactDeletedData {
 }
 
 /**
- * Shared by `contact.tag_subscribed` / `contact.tag_unsubscribed`.
+ * Shared by `contact.topic_subscribed` / `contact.topic_unsubscribed`.
  *
  * Both statuses are EFFECTIVE membership, not the presence of an override row:
- * an `opt_out` tag counts as subscribed for a contact who never touched it, so
+ * an `opt_out` topic counts as subscribed for a contact who never touched it, so
  * a preference-centre save that re-asserts the default moved nothing and emits
  * nothing. `previous_status` is therefore always genuinely different from
  * `status` — these events fire only on real transitions, which is what makes
  * them safe to drive a downstream sync from. They are emitted in the same
- * transaction as the tag write.
+ * transaction as the topic-subscription write.
  *
  * `source` names the route that made the change: a one-click List-Unsubscribe
  * is a legal signal, an automation step is your own workflow, and an API write
  * is an integration. New routes may add values over time — treat an
  * unrecognized `source` as informational, never as a reason to drop the event.
  */
-export interface ContactTagSubscriptionData {
+export interface ContactTopicSubscriptionData {
   contact_id: string;
   publication_id: string;
   email: string;
-  tag_id: string;
+  topic_id: string;
   /** Effective membership BEFORE the change. Always differs from `status`. */
   previous_status: "subscribed" | "unsubscribed";
   /** Effective membership AFTER the change. */
@@ -218,7 +238,7 @@ export interface AutomationRunExitedData extends AutomationRunBaseData {
 }
 
 /**
- * Emitted for SIDE-EFFECTING steps only (send_email, tag_add, tag_remove,
+ * Emitted for SIDE-EFFECTING steps only (send_email, topic_add, topic_remove,
  * contact_update, http_request). condition/delay/exit are resolved server-side
  * and would otherwise make this the highest-volume event in the catalog.
  */
@@ -244,8 +264,8 @@ export interface WebhookEventDataMap {
   "contact.updated": ContactSnapshotData;
   "contact.deleted": ContactDeletedData;
   "contact.unsubscribed": ContactSnapshotData;
-  "contact.tag_subscribed": ContactTagSubscriptionData;
-  "contact.tag_unsubscribed": ContactTagSubscriptionData;
+  "contact.topic_subscribed": ContactTopicSubscriptionData;
+  "contact.topic_unsubscribed": ContactTopicSubscriptionData;
   "automation.run.started": AutomationRunStartedData;
   "automation.run.completed": AutomationRunCompletedData;
   "automation.run.failed": AutomationRunFailedData;
