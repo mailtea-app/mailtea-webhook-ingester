@@ -2,8 +2,7 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
-## Unreleased
-
+## 0.2.0 (2026-07-29)
 - Changed: `contact.tag_subscribed` / `contact.tag_unsubscribed` are now
   `contact.topic_subscribed` / `contact.topic_unsubscribed`, and the payload
   field `tag_id` is now `topic_id`. The old names stay **accepted forever** —
