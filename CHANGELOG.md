@@ -2,6 +2,18 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
+
+## 0.3.0 (2026-08-24)
+
+- Added: `dropped_recipients` on every transactional lifecycle event
+  (`email.sent`, `email.delivered`, `email.delivery_delayed`,
+  `email.failed`, `email.suppressed`), naming any recipient
+  the message did not reach and why, plus a `DroppedRecipient` type. The `to`
+  on those events is the envelope actually delivered to, not the recipients on
+  the original request — a suppressed or unusable address is filtered out
+  before sending. If you reconcile deliveries from these events, read `to`
+  rather than the recipients you submitted.
+
 ## 0.2.0 (2026-07-29)
 - Changed: `contact.tag_subscribed` / `contact.tag_unsubscribed` are now
   `contact.topic_subscribed` / `contact.topic_unsubscribed`, and the payload

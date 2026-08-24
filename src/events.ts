@@ -85,6 +85,20 @@ interface TransactionalEmailBase {
   to: string;
   from: string;
   subject: string;
+  /**
+   * Recipients the message did not reach, and why. On EVERY transactional
+   * lifecycle event, not only `email.sent` — the delivery event is the one
+   * people reconcile from. `to` is the envelope actually delivered to, not the
+   * recipients on the original request. Absent when nothing was dropped.
+   */
+  dropped_recipients?: DroppedRecipient[];
+}
+
+/** A recipient the message did not reach, and why. */
+export interface DroppedRecipient {
+  address: string;
+  field: string;
+  reason: string;
 }
 
 export interface EmailSentData extends TransactionalEmailBase {
