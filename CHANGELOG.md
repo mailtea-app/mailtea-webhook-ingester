@@ -2,6 +2,14 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
+## Unreleased
+
+- Added: `email.received` gains `spam_verdict`, `virus_verdict`,
+  `spf_verdict`, `dkim_verdict`, `dmarc_verdict` and `attachments_withheld`.
+  All optional, so existing handlers and older payloads keep working. A
+  `virus_verdict` of `FAIL` means the attachments were deliberately not stored
+  and `attachments` is empty — distinct from `attachments_incomplete`, which
+  means storing them was attempted and failed.
 
 ## 0.3.0 (2026-08-24)
 

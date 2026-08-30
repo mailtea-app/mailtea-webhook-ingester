@@ -77,6 +77,30 @@ export interface EmailReceivedData {
   in_reply_to?: string | null;
   references?: string[];
   created_at: string;
+  /**
+   * True when the message was stored but some attachment parts could not be.
+   * Optional/additive, so an older payload without it still parses; absent means
+   * "no known problem". The raw message is always intact — this says the
+   * extracted attachments are short of it.
+   */
+  attachments_incomplete?: boolean;
+  /**
+   * Scanning results from the receiving provider. Optional/additive: absent when
+   * the source does not scan, null when it scanned and told us nothing useful.
+   * Values seen in practice: PASS, FAIL, GRAY, PROCESSING_FAILED, DISABLED —
+   * typed as string so a new one does not break parsing.
+   */
+  spam_verdict?: string | null;
+  virus_verdict?: string | null;
+  spf_verdict?: string | null;
+  dkim_verdict?: string | null;
+  dmarc_verdict?: string | null;
+  /**
+   * True when attachments were deliberately NOT stored — currently a virus
+   * verdict. Distinct from `attachments_incomplete`, which is a storage failure:
+   * this one is policy, that one is a fault.
+   */
+  attachments_withheld?: boolean;
   attachments: WebhookAttachment[];
 }
 
