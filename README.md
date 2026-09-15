@@ -70,6 +70,14 @@ Payloads are metadata only — no HTML/text bodies. Fetch content from the REST
 API with the ids in the event. Unknown event types are stored rather than
 rejected, so new Mailtea events never break your ingester.
 
+Every event also carries `mode` on the envelope — `live` for real mail, `test`
+for a message sent with a Mailtea test key (`mt_test_…`), which is recorded and
+webhook-emitting but never delivered. Only transactional emails have a mode;
+contact and automation events always arrive as `live`. **An envelope with no
+`mode` is ingested as `live`**, so a replayed historical delivery and a
+self-host on an older API both keep working. It is stored in its own `mode`
+column, indexed with `event_created_at`.
+
 ## Example queries
 
 ```sql
@@ -83,6 +91,12 @@ SELECT event_type, event_created_at
 FROM mailtea_webhook_events
 WHERE email_id = 'em_123'
 ORDER BY event_created_at;
+
+-- Real mail only, keeping test-mode traffic out of a delivery report
+SELECT event_type, COUNT(*)
+FROM mailtea_webhook_events
+WHERE mode = 'live' AND event_created_at > NOW() - INTERVAL '30 days'
+GROUP BY event_type;
 ```
 
 ## Use as a library

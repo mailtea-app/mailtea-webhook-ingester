@@ -316,6 +316,26 @@ export interface WebhookEventDataMap {
  * argument this is a discriminated union over all event types, so switching on
  * `event.type` narrows `event.data` to the matching payload.
  */
+/**
+ * Real mail, or a simulated test-mode send?
+ *
+ * Only transactional emails carry a mode; contact and automation events always
+ * arrive as `live`, because no non-email object has one.
+ *
+ * These are the two values Mailtea emits today, and they are named so a handler
+ * gets autocomplete and a typo is caught. They are NOT a closed set at runtime:
+ * a value this version does not recognize is passed through verbatim rather
+ * than rewritten (see `verifyAndParse`), so a newer server can add one without
+ * this package misfiling its events. Branch on `mode === "test"` or compare
+ * against the value you want; do not write an exhaustive switch that assumes
+ * anything not `"test"` is `"live"`.
+ */
+export type WebhookEventMode =
+  | "live"
+  | "test"
+  // eslint-disable-next-line @typescript-eslint/ban-types
+  | (string & {});
+
 export type WebhookEvent<T extends WebhookEventType = WebhookEventType> =
   T extends WebhookEventType
     ? {
@@ -323,6 +343,17 @@ export type WebhookEvent<T extends WebhookEventType = WebhookEventType> =
         id: string;
         type: T;
         created_at: string;
+        /**
+         * `live` for real mail, `test` for a message sent with a test key —
+         * recorded and webhook-emitting, but never delivered.
+         *
+         * Non-optional here although the wire field is optional: an envelope
+         * that arrives without it is normalized to `live` at the door (see
+         * `verifyAndParse`), so nothing downstream has to remember the default.
+         * A value this version does not recognize reaches you unchanged — see
+         * `WebhookEventMode`.
+         */
+        mode: WebhookEventMode;
         data: WebhookEventDataMap[T];
       }
     : never;

@@ -2,8 +2,32 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
-## Unreleased
+## 0.4.0 (2026-09-15)
 
+- Added: `mode` on the event envelope — `"live"` for real mail, `"test"` for a
+  message sent with a Mailtea test key (`mt_test_…`), which is recorded and
+  webhook-emitting but never delivered. Only transactional emails carry a mode;
+  contact and automation events always arrive as `"live"`.
+- **An envelope with no `mode` is ingested as `"live"`**, and it will never
+  become required. A delivery row written before test mode shipped and replayed
+  afterwards, and a self-host running an older API, both send no `mode`.
+- A mode this version does not recognize is stored **verbatim**, not folded into
+  `"live"`. The column is plain text, so keeping it is lossless, and filing an
+  unknown mode as live would put a row into every live-only delivery report.
+  `WebhookEventMode` names the two values Mailtea emits today for autocomplete,
+  so branch on `mode === "test"` rather than writing an exhaustive switch that
+  assumes anything not `"test"` is `"live"`. A present-but-unusable value — an
+  empty string, or a non-string — still reads as `"live"`.
+- Breaking for TypeScript consumers who CONSTRUCT event literals:
+  `WebhookEvent.mode` is non-optional, so a hand-written `WebhookEvent` in your
+  own tests or fixtures now needs `mode: "live"`. Nothing changes for code that
+  only receives events — the door fills the field in.
+- Added: a `mode` column on `mailtea_webhook_events`, defaulting to `'live'`,
+  with an index on `(mode, event_created_at)`. The schema adds it with `ALTER
+  TABLE … ADD COLUMN IF NOT EXISTS`, because `CREATE TABLE IF NOT EXISTS` does
+  nothing to a table that already exists: without it an upgraded ingester would
+  boot clean and then fail on its first event. Existing rows backfill as
+  `'live'`, which is what they were.
 - Added: `email.received` gains `spam_verdict`, `virus_verdict`,
   `spf_verdict`, `dkim_verdict`, `dmarc_verdict` and `attachments_withheld`.
   All optional, so existing handlers and older payloads keep working. A

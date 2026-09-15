@@ -85,7 +85,13 @@ export function ingestWebhook(input: IngestWebhookInput): WebhookEvent {
   } catch {
     throw new WebhookVerificationError("invalid_payload", "Webhook payload is not valid JSON");
   }
-  const envelope = parsed as { id?: unknown; type?: unknown; created_at?: unknown; data?: unknown };
+  const envelope = parsed as {
+    id?: unknown;
+    type?: unknown;
+    created_at?: unknown;
+    mode?: unknown;
+    data?: unknown;
+  };
   if (
     parsed === null ||
     typeof parsed !== "object" ||
@@ -100,9 +106,35 @@ export function ingestWebhook(input: IngestWebhookInput): WebhookEvent {
     );
   }
 
+  // `mode` IS NOT REQUIRED, and must never become required. Two kinds of
+  // envelope legitimately arrive without it and both have to keep ingesting: a
+  // delivery row written before test mode shipped and replayed afterwards, and
+  // a self-hosted Mailtea running an older API than this ingester. Making it
+  // required would break every deployed receiver on ship day, over a feature
+  // they are not using. Absent means live, which is what it has always meant —
+  // the same `.default("live")` the server's own envelope schema applies.
+  //
+  // ONLY absent, though. An UNRECOGNIZED value passes through VERBATIM rather
+  // than folding into `live`. The column is plain text, so keeping it is
+  // lossless, and the server's own read path refuses an unknown mode with a 400
+  // (`parseReadModeParam`) precisely so that a filter can never silently
+  // misclassify. Coercing a future `sandbox` to `live` here would file a row
+  // the server would not even answer for into every `WHERE mode = 'live'`
+  // delivery report — the exact confusion this column exists to prevent.
+  //
+  // A present-but-unusable value is the one exception: a non-string, or an
+  // empty string, reads as live. There is nothing to preserve, and the server
+  // treats an empty `mode` as absent too.
+  //
+  // Normalized here rather than at each read site, so one door does it once and
+  // `WebhookEvent.mode` can be non-optional for every consumer downstream.
+  const rawMode = envelope.mode;
+  const mode =
+    typeof rawMode === "string" && rawMode !== "" ? rawMode : "live";
+
   // Unknown event types pass through rather than throw: the signature already
   // proves origin, and a new event type must not break an old receiver.
-  return parsed as WebhookEvent;
+  return { ...(parsed as object), mode } as WebhookEvent;
 }
 
 type AnyHandler = (event: WebhookEvent) => void | Promise<void>;

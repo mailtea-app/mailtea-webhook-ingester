@@ -53,6 +53,42 @@ test("ingestWebhook: verifies and parses a signed delivery", () => {
   }
 });
 
+test("ingestWebhook: an envelope without mode ingests as live", () => {
+  // The load-bearing case. A delivery row written before test mode shipped, or
+  // a self-host on an older API, sends no `mode`. Requiring it would have
+  // broken every deployed ingester on ship day.
+  assert.ok(!("mode" in BOUNCED_EVENT), "fixture must not carry a mode");
+  const { payload, headers } = signedDelivery();
+  const event = ingestWebhook({ secret: SECRET, payload, headers, now: TIMESTAMP });
+  assert.equal(event.mode, "live");
+});
+
+test("ingestWebhook: mode test is preserved", () => {
+  const { payload, headers } = signedDelivery({ ...BOUNCED_EVENT, mode: "test" });
+  const event = ingestWebhook({ secret: SECRET, payload, headers, now: TIMESTAMP });
+  assert.equal(event.mode, "test");
+});
+
+test("ingestWebhook: an unrecognized mode is preserved verbatim", () => {
+  // NOT folded into live. The column is plain text, so keeping the value is
+  // lossless, and the server refuses an unknown mode outright rather than
+  // guessing — filing a `sandbox` row as `live` would put it in every
+  // live-only delivery report.
+  const { payload, headers } = signedDelivery({ ...BOUNCED_EVENT, mode: "sandbox" });
+  const event = ingestWebhook({ secret: SECRET, payload, headers, now: TIMESTAMP });
+  assert.equal(event.mode, "sandbox");
+});
+
+test("ingestWebhook: a present-but-unusable mode reads as live", () => {
+  // An empty string and a non-string carry nothing worth preserving, and the
+  // server treats an empty mode as absent too.
+  for (const bogus of ["", 5, null, {}]) {
+    const { payload, headers } = signedDelivery({ ...BOUNCED_EVENT, mode: bogus });
+    const event = ingestWebhook({ secret: SECRET, payload, headers, now: TIMESTAMP });
+    assert.equal(event.mode, "live", `mode ${JSON.stringify(bogus)} should read as live`);
+  }
+});
+
 test("ingestWebhook: accepts WHATWG Headers and array header values", () => {
   const { payload, headers } = signedDelivery();
   const whatwg = new Headers(headers as Record<string, string>);

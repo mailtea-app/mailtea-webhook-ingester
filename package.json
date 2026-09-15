@@ -1,6 +1,6 @@
 {
   "name": "mailtea-webhook-ingester",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Self-hosted webhook ingester for Mailtea — verify events and store them in your database, or use as a zero-dependency verification library.",
   "license": "MIT",
   "type": "module",

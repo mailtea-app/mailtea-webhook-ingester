@@ -26,19 +26,28 @@ export const POSTGRES_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS mailtea_webhook_e
   issue_id TEXT,
   contact_id TEXT,
   publication_id TEXT,
+  mode TEXT NOT NULL DEFAULT 'live',
   data JSONB NOT NULL
 );
+
+-- CREATE TABLE IF NOT EXISTS does nothing to a table that already exists, so a
+-- column added after the first release needs its own idempotent statement or an
+-- upgraded ingester inserts into a column its database does not have. The
+-- DEFAULT backfills every historical row as live, which is what they were.
+ALTER TABLE mailtea_webhook_events
+  ADD COLUMN IF NOT EXISTS mode TEXT NOT NULL DEFAULT 'live';
 
 CREATE INDEX IF NOT EXISTS idx_mailtea_wh_events_event_type ON mailtea_webhook_events(event_type);
 CREATE INDEX IF NOT EXISTS idx_mailtea_wh_events_email_id ON mailtea_webhook_events(email_id);
 CREATE INDEX IF NOT EXISTS idx_mailtea_wh_events_contact_id ON mailtea_webhook_events(contact_id);
 CREATE INDEX IF NOT EXISTS idx_mailtea_wh_events_received_at ON mailtea_webhook_events(received_at);
+CREATE INDEX IF NOT EXISTS idx_mailtea_wh_events_mode_created ON mailtea_webhook_events(mode, event_created_at);
 `;
 
 const INSERT_SQL = `INSERT INTO mailtea_webhook_events (
   event_id, webhook_id, event_type, event_created_at,
-  email_id, issue_id, contact_id, publication_id, data
-) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+  email_id, issue_id, contact_id, publication_id, mode, data
+) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 ON CONFLICT (event_id) DO NOTHING`;
 
 /** Minimal pg.Pool surface — injectable for tests. */
@@ -89,6 +98,12 @@ export function createPostgresStore(options: CreatePostgresStoreOptions): EventS
         stringOrNull(data.issue_id),
         stringOrNull(data.contact_id),
         stringOrNull(data.publication_id),
+        // From the ENVELOPE, not from `data` — one field covers all 21 event
+        // types. `verifyAndParse` has already defaulted an absent value to
+        // `live`, so this is never undefined. The column is plain `TEXT` with
+        // no CHECK, so a mode a newer server adds is stored as sent: the type
+        // names today's two values, the database keeps whatever arrived.
+        event.mode as string,
         JSON.stringify(event.data)
       ]);
       return (result.rowCount ?? 0) > 0 ? "stored" : "duplicate";
