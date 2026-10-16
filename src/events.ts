@@ -116,6 +116,13 @@ interface TransactionalEmailBase {
    * recipients on the original request. Absent when nothing was dropped.
    */
   dropped_recipients?: DroppedRecipient[];
+  /**
+   * The Message-ID header recipients see, in angle brackets, once the provider
+   * has the message; null before then (so `email.delivered` can carry null when
+   * a Delivery beat the send report; read GET /v1/emails/:id). Absent on
+   * payloads from older API versions.
+   */
+  message_id?: string | null;
 }
 
 /** A recipient the message did not reach, and why. */
@@ -157,6 +164,12 @@ export interface EmailBouncedData {
   email_id?: string;
   issue_id?: string;
   publication_id?: string;
+  /**
+   * The Message-ID header recipients see, in angle brackets, once the provider
+   * has the message; null before then. Transactional only. Absent on
+   * payloads from older API versions.
+   */
+  message_id?: string | null;
 }
 
 /** Exactly one of `email_id` (transactional) or `issue_id` (issue send) is set. */
@@ -167,6 +180,12 @@ export interface EmailComplainedData {
   email_id?: string;
   issue_id?: string;
   publication_id?: string;
+  /**
+   * The Message-ID header recipients see, in angle brackets, once the provider
+   * has the message; null before then. Transactional only. Absent on
+   * payloads from older API versions.
+   */
+  message_id?: string | null;
 }
 
 export interface EmailOpenedData {

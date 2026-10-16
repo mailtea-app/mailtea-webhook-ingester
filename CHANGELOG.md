@@ -2,6 +2,18 @@
 
 All notable changes to the Mailtea webhook ingester are documented here.
 
+## 0.5.0 (2026-10-16)
+
+- Added: `message_id` on the data of every transactional lifecycle event
+  (`email.sent`, `email.delivered`, `email.delivery_delayed`, `email.failed`,
+  `email.suppressed`) and on `email.bounced` / `email.complained` that carry
+  `email_id`. It is the Message-ID header recipients see, in angle brackets, or
+  `null` when the provider has not reported it yet (always `null` in test mode).
+  When a Delivery notification wins the race with the send report,
+  `email.delivered` carries `null`: a consumer subscribed only to it reads
+  `GET /v1/emails/:id` for the id, and `email.sent` carries it once the late
+  report lands. Optional, so older payloads still parse.
+
 ## 0.4.0 (2026-09-15)
 
 - Added: `mode` on the event envelope — `"live"` for real mail, `"test"` for a
